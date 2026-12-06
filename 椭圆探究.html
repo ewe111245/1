@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>高中数学：椭圆几何性质交互式动画</title>
+    <style>
+        body { font-family: 'Microsoft YaHei', sans-serif; display: flex; flex-direction: column; align-items: center; background-color: #f4f7f6; margin: 0; padding: 20px; }
+        .container { display: flex; gap: 20px; max-width: 1000px; width: 100%; }
+        canvas { background: #ffffff; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .controls { flex: 1; background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .control-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; color: #333; }
+        input[type=range] { width: 100%; }
+        .info-panel { margin-top: 20px; padding: 15px; background: #e8f4f8; border-radius: 8px; border-left: 5px solid #4CAF50; }
+        .info-panel p { margin: 5px 0; font-family: monospace; font-size: 15px; }
+        .checkbox-group { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+    <h2>椭圆几何性质动态探究</h2>
+    
+    <div class="container">
+        <canvas id="ellipseCanvas" width="600" height="450"></canvas>
+        
+        <div class="controls">
+            <div class="control-group">
+                <label>长半轴 a: <span id="valA">5</span></label>
+                <input type="range" id="sliderA" min="3" max="8" step="0.1" value="5">
+            </div>
+            <div class="control-group">
+                <label>半焦距 c: <span id="valC">3</span></label>
+                <input type="range" id="sliderC" min="0" max="4" step="0.1" value="3">
+            </div>
+            
+            <hr>
+            <div class="checkbox-group">
+                <input type="checkbox" id="chkRange" checked> <label for="chkRange">显示范围 (外切矩形)</label>
+            </div>
+            <div class="checkbox-group">
+                <input type="checkbox" id="chkVertices" checked> <label for="chkVertices">显示顶点</label>
+            </div>
+            <div class="checkbox-group">
+                <input type="checkbox" id="chkDef" checked> <label for="chkDef">显示定义 (动点P到F1,F2)</label>
+            </div>
+            <div class="checkbox-group">
+                <input type="checkbox" id="chkOptics"> <label for="chkOptics">显示光学性质 (反射光线)</label>
+            </div>
+
+            <div class="info-panel">
+                <p>标准方程: <span id="eqText"></span></p>
+                <p>短半轴 b: <span id="valB"></span></p>
+                <p>离心率 e: <span id="valE"></span></p>
+                <p>焦点坐标: <span id="valFoci"></span></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('ellipseCanvas');
+        const ctx = canvas.getContext('2d');
+        const scale = 40; // 缩放比例
+        const cx = canvas.width / 2;
+        const cy = canvas.height / 2;
+
+        let a = 5, c = 3;
+        let t = 0; // 用于动画时间
+
+        // DOM 元素
+        const sliderA = document.getElementById('sliderA');
+        const sliderC = document.getElementById('sliderC');
+        const chkRange = document.getElementById('chkRange');
+        const chkVertices = document.getElementById('chkVertices');
+        const chkDef = document.getElementById('chkDef');
+        const chkOptics = document.getElementById('chkOptics');
+
+        function updateParams() {
+            a = parseFloat(sliderA.value);
+            c = parseFloat(sliderC.value);
+            if (c >= a) { c = a - 0.1; sliderC.value = c; } // 保证 c < a
+            document.getElementById('valA').innerText = a.toFixed(1);
+            document.getElementById('valC').innerText = c.toFixed(1);
+            
+            let b = Math.sqrt(a*a - c*c);
+            let e = c / a;
+            
+            document.getElementById('valB').innerText = b.toFixed(2);
+            document.getElementById('valE').innerText = e.toFixed(3) + (e > 0.8 ? " (较扁)" : e < 0.2 ? " (较圆)" : "");
+            document.getElementById('eqText').innerText = `x²/${(a*a).toFixed(1)} + y²/${(b*b).toFixed(1)} = 1`;
+            document.getElementById('valFoci').innerText = `F1(-${c.toFixed(1)}, 0), F2(${c.toFixed(1)}, 0)`;
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            let b = Math.sqrt(a*a - c*c);
+
+            // 1. 绘制坐标轴
+            ctx.strokeStyle = '#ccc';
+            ctx.beginPath();
+            ctx.moveTo(0, cy); ctx.lineTo(canvas.width, cy); // x轴
+            ctx.moveTo(cx, 0); ctx.lineTo(cx, canvas.height); // y轴
+            ctx.stroke();
+
+            // 2. 绘制范围 (外切矩形)
+            if (chkRange.checked) {
+                ctx.strokeStyle = '#ddd';
+                ctx.setLineDash([5, 5]);
+                ctx.strokeRect(cx - a*scale, cy - b*scale, 2*a*scale, 2*b*scale);
+                ctx.setLineDash([]);
+            }
+
+            // 3. 绘制椭圆
+            ctx.strokeStyle = '#2196F3';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, a*scale, b*scale, 0, 0, 2*Math.PI);
+            ctx.stroke();
+            ctx.lineWidth = 1;
+
+            // 4. 绘制焦点
+            const f1x = cx - c*scale, f1y = cy;
+            const f2x = cx + c*scale, f2y = cy;
+            ctx.fillStyle = '#F44336';
+            ctx.beginPath(); ctx.arc(f1x, f1y, 4, 0, 2*Math.PI); ctx.fill();
+            ctx.beginPath(); ctx.arc(f2x, f2y, 4, 0, 2*Math.PI); ctx.fill();
+            ctx.fillText('F1', f1x - 15, f1y + 15);
+            ctx.fillText('F2', f2x + 5, f2y + 15);
+
+            // 5. 绘制顶点
+            if (chkVertices.checked) {
+                ctx.fillStyle = '#FF9800';
+                const vertices = [
+                    [cx - a*scale, cy], [cx + a*scale, cy],
+                    [cx, cy - b*scale], [cx, cy + b*scale]
+                ];
+                vertices.forEach(v => {
+                    ctx.beginPath(); ctx.arc(v[0], v[1], 4, 0, 2*Math.PI); ctx.fill();
+                });
+            }
+
+            // 6. 绘制定义 (动点P及连线)
+            let px = cx + a*scale * Math.cos(t);
+            let py = cy + b*scale * Math.sin(t);
+            
+            if (chkDef.checked) {
+                ctx.strokeStyle = '#4CAF50';
+                ctx.beginPath();
+                ctx.moveTo(f1x, f1y); ctx.lineTo(px, py); ctx.lineTo(f2x, f2y);
+                ctx.stroke();
+                
+                ctx.fillStyle = '#4CAF50';
+                ctx.beginPath(); ctx.arc(px, py, 5, 0, 2*Math.PI); ctx.fill();
+                ctx.fillText('P', px + 10, py - 10);
+                
+                // 显示距离之和
+                let d1 = Math.sqrt(Math.pow(px-f1x, 2) + Math.pow(py-f1y, 2)) / scale;
+                let d2 = Math.sqrt(Math.pow(px-f2x, 2) + Math.pow(py-f2y, 2)) / scale;
+                ctx.fillStyle = '#333';
+                ctx.fillText(`|PF1|+|PF2| = ${(d1+d2).toFixed(2)} (=2a)`, 10, 20);
+            }
+
+            // 7. 绘制光学性质 (反射)
+            if (chkOptics.checked) {
+                // 入射光线 F1 -> P
+                ctx.strokeStyle = 'rgba(255, 215, 0, 0.8)'; // 金色
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(f1x, f1y);
+                ctx.lineTo(px, py);
+                ctx.stroke();
+
+                // 计算反射向量 (P -> F2)
+                let vx = f2x - px, vy = f2y - py;
+                let len = Math.sqrt(vx*vx + vy*vy);
+                vx /= len; vy /= len;
+                
+                // 延长反射光线
+                ctx.beginPath();
+                ctx.moveTo(px, py);
+                ctx.lineTo(px + vx*200, py + vy*200); // 延长线
+                ctx.stroke();
+                ctx.lineWidth = 1;
+                
+                // 绘制箭头表示方向
+                ctx.fillStyle = 'rgba(255, 215, 0, 0.8)';
+                ctx.beginPath();
+                ctx.moveTo(px + vx*30, py + vy*30);
+                ctx.lineTo(px + vx*20 - vy*5, py + vy*20 + vx*5);
+                ctx.lineTo(px + vx*20 + vy*5, py + vy*20 - vx*5);
+                ctx.fill();
+            }
+
+            t += 0.02; // 动画步进
+            requestAnimationFrame(draw);
+        }
+
+        // 事件监听
+        sliderA.addEventListener('input', updateParams);
+        sliderC.addEventListener('input', updateParams);
+
+        // 初始化
+        updateParams();
+        draw();
+    </script>
+</body>
+</html>
